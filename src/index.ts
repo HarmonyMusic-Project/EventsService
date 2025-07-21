@@ -1,5 +1,7 @@
-import { SocketServer } from './classes/SocketServer';
+import { MainServer } from './classes/MainServer';
 
-const server = new SocketServer();
+const mainServer = new MainServer();
 
-server.setup();
+mainServer.setup();
+
+mainServer.listen();
