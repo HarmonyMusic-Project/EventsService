@@ -1,7 +1,7 @@
 import { cors } from '@elysiajs/cors';
 import swagger from '@elysiajs/swagger';
 import { Elysia } from 'elysia';
-import { streamRoute } from '../routes/events';
+import { eventsRoute } from '../routes/events';
 
 export class MainServer {
 	app: Elysia;
@@ -15,7 +15,7 @@ export class MainServer {
 	setup() {
 		this.app
 			.use(cors())
-			.use(streamRoute)
+			.use(eventsRoute)
 			.head('/health', () => '');
 
 		if (process.env['ENABLE_SWAGGER'] === 'true') {

@@ -1,7 +1,8 @@
 import Elysia, { t } from 'elysia';
-export const streamRoute = new Elysia({
-	name: 'routes:streamRoute',
-	prefix: '/stream'
+
+export const eventsRoute = new Elysia({
+	name: 'routes:eventsRoute',
+	prefix: '/events'
 }).ws('/', {
 	query: t.Object({
 		roomId: t.String()
