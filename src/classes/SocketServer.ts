@@ -12,6 +12,11 @@ export class SocketServer {
 				isPlaying: boolean;
 				isLooping: boolean;
 			};
+			participants: {
+				id: string;
+				name?: string;
+				avatarURL?: string;
+			}[];
 			hostId: string | null;
 		}
 	>();
@@ -24,9 +29,7 @@ export class SocketServer {
 			serveClient: false,
 			cors: {
 				origin: [
-					process.env.NODE_ENV === 'development'
-						? 'http://localhost:3000'
-						: 'https://harmony.tnfangel.com'
+					process.env.NODE_ENV === 'development' ? 'http://localhost:3000' : 'https://harmony.tnfangel.com'
 				],
 				methods: ['GET', 'POST', 'PATCH', 'DELETE'],
 				credentials: false
@@ -58,7 +61,8 @@ export class SocketServer {
 				currentMediaControls: {
 					isLooping: false,
 					isPlaying: false
-				}
+				},
+				participants: []
 			});
 		} else {
 			const room = this.roomData.get(roomId);
