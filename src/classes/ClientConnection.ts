@@ -18,7 +18,19 @@ export class ClientConnection {
 		const roomData = this.server.getRoomData(this.roomId);
 		const isHost = roomData?.hostId === this.socket.id;
 
-		this.socket.emit('ready', { ...roomData, hostId: undefined, isHost });
+		if (roomData) {
+			const name = this.socket.handshake.auth?.['name'];
+			const avatarURL = this.socket.handshake.auth?.['avatarURL'];
+			roomData.participants.push({ id: this.socket.id, name, avatarURL });
+			this.server.io.to(this.roomId).emit('syncParticipants', roomData.participants);
+		}
+
+		this.socket.emit('ready', {
+			...roomData,
+			hostId: undefined,
+			isHost,
+			participants: roomData?.participants.map((p) => ({ ...p, isHost: roomData.hostId === p.id }))
+		});
 
 		this.handleEvents();
 		this.handleDisconnections();
@@ -29,6 +41,10 @@ export class ClientConnection {
 			const room = this.server.roomData.get(this.roomId);
 
 			if (!room) return;
+
+			room.participants = room.participants.filter((p) => p.id !== this.socket.id);
+			this.server.io.to(this.roomId).emit('syncParticipants', room.participants);
+
 			const roomRef = this.server.io.sockets.adapter.rooms.get(this.roomId);
 			const roomSize = roomRef?.size;
 
@@ -98,15 +114,11 @@ export class ClientConnection {
 			this.socket.to(this.roomId).emit('seekTo', currentSeconds);
 		});
 
-		this.socket.on(
-			'requestSyncMedia',
-			() => {
-				const room = this.server.roomData.get(this.roomId);
-				if (!room || !room.hostId) return;
-				if (room.hostId === this.socket.id) return;
-				this.server.io.to(room.hostId).emit('requestSyncMedia', { requesterId: this.socket.id });
-			}
-		);
-
+		this.socket.on('requestSyncMedia', () => {
+			const room = this.server.roomData.get(this.roomId);
+			if (!room || !room.hostId) return;
+			if (room.hostId === this.socket.id) return;
+			this.server.io.to(room.hostId).emit('requestSyncMedia', { requesterId: this.socket.id });
+		});
 	}
 }
