@@ -16,18 +16,17 @@ export class ClientConnection {
 		this.socket.join(this.roomId);
 
 		const roomData = this.server.getRoomData(this.roomId);
-		const isHost = roomData?.hostId === this.socket.id;
 
 		if (roomData) {
 			const name = this.socket.handshake.auth?.['name'];
 			const avatarURL = this.socket.handshake.auth?.['avatarURL'];
 			roomData.participants.push({ id: this.socket.id, name, avatarURL });
 		}
+
 		const participants = roomData?.participants.map((p) => ({ ...p, isHost: roomData.hostId === p.id }))
 		this.socket.emit('ready', {
 			...roomData,
-			hostId: undefined,
-			isHost,
+			id: this.socket.id,
 			participants
 		});
 
@@ -56,8 +55,7 @@ export class ClientConnection {
 				const newHostId = socketIds.find((id) => id !== this.socket.id) || null;
 				room.hostId = newHostId;
 				if (newHostId) {
-					this.socket.to(this.roomId).emit('newHost', { hostId: newHostId, isHost: false });
-					this.server.io.to(newHostId).emit('newHost', { hostId: newHostId, isHost: true });
+					this.socket.to(this.roomId).emit('newHost', { hostId: newHostId });
 				}
 			}
 
