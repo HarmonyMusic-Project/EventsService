@@ -18,7 +18,6 @@ export class ClientConnection {
 		const roomData = this.server.getRoomData(this.roomId);
 		const isHost = roomData?.hostId === this.socket.id;
 
-		console.log('client', this.roomId, this.socket.id, roomData);
 		this.socket.emit('ready', { ...roomData, hostId: undefined, isHost });
 
 		this.handleEvents();
@@ -27,7 +26,6 @@ export class ClientConnection {
 
 	protected handleDisconnections() {
 		this.socket.on('disconnect', async () => {
-			console.log('client', this.roomId, this.socket.id, 'disconnected');
 			const room = this.server.roomData.get(this.roomId);
 
 			if (!room) return;
