@@ -70,7 +70,7 @@ export class ClientConnection {
 				if (data.requesterId) {
 					this.server.io.to(data.requesterId).emit('syncMedia', data);
 				} else {
-					this.socket.broadcast.emit('syncMedia', data);
+					this.socket.to(this.roomId).emit('syncMedia', data);
 				}
 			}
 		);
@@ -83,7 +83,7 @@ export class ClientConnection {
 				const room = this.server.roomData.get(this.roomId);
 				if (!room || room.hostId !== this.socket.id) return;
 				room.currentPlaylist = data.currentPlaylist;
-				this.socket.broadcast.emit('syncPlaylist', data);
+				this.socket.to(this.roomId).emit('syncPlaylist', data);
 			}
 		);
 
@@ -91,13 +91,13 @@ export class ClientConnection {
 			const room = this.server.roomData.get(this.roomId);
 			if (!room) return;
 			room.currentPlaylist[media.id] = media;
-			this.socket.broadcast.emit('syncPlaylist', { currentPlaylist: room.currentPlaylist });
+			this.socket.to(this.roomId).emit('syncPlaylist', { currentPlaylist: room.currentPlaylist });
 		});
 
 		this.socket.on('seekTo', (currentSeconds: number) => {
 			const room = this.server.roomData.get(this.roomId);
 			if (!room || room.hostId !== this.socket.id) return;
-			this.socket.broadcast.emit('seekTo', currentSeconds);
+			this.socket.to(this.roomId).emit('seekTo', currentSeconds);
 		});
 
 		this.socket.on(
