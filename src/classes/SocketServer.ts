@@ -2,7 +2,19 @@ import { Server, Socket } from 'socket.io';
 import { ClientConnection } from './ClientConnection';
 
 export class SocketServer {
-	private readonly io: Server;
+	public readonly io: Server;
+	public readonly roomData = new Map<
+		string,
+		{
+			currentMedia: any;
+			currentPlaylist: any;
+			currentMediaControls?: {
+				isPlaying: boolean;
+				isLooping: boolean;
+			};
+			hostId: string | null;
+		}
+	>();
 
 	public constructor() {
 		const port = parseInt(process.env['PORT'] ?? '4001');
@@ -13,7 +25,7 @@ export class SocketServer {
 			cors: {
 				origin: [
 					process.env.NODE_ENV === 'development'
-						? 'http://localhost:4000'
+						? 'http://localhost:3000'
 						: 'https://harmony-events.tnfangel.com'
 				],
 				methods: ['GET', 'POST', 'PATCH', 'DELETE'],
@@ -27,7 +39,7 @@ export class SocketServer {
 	}
 
 	public async setup() {
-		this.io.on('connection', this.createConnection);
+		this.io.on('connection', this.createConnection.bind(this));
 	}
 
 	private async createConnection(socket: Socket) {
@@ -38,6 +50,25 @@ export class SocketServer {
 			return;
 		}
 
+		if (!this.roomData.has(roomId)) {
+			this.roomData.set(roomId, {
+				hostId: socket.id,
+				currentMedia: null,
+				currentPlaylist: {},
+				currentMediaControls: {
+					isLooping: false,
+					isPlaying: false
+				}
+			});
+		} else {
+			const room = this.roomData.get(roomId);
+			if (room && !room.hostId) room.hostId = socket.id;
+		}
+
 		await new ClientConnection(this, socket, roomId).create();
+	}
+
+	public getRoomData(roomId: string) {
+		return this.roomData.get(roomId) || null;
 	}
 }
