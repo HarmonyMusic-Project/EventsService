@@ -26,7 +26,7 @@ export class SocketServer {
 				origin: [
 					process.env.NODE_ENV === 'development'
 						? 'http://localhost:3000'
-						: 'https://harmony-events.tnfangel.com'
+						: 'https://harmony.tnfangel.com'
 				],
 				methods: ['GET', 'POST', 'PATCH', 'DELETE'],
 				credentials: false
