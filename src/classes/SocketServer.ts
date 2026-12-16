@@ -18,6 +18,11 @@ export class SocketServer {
 				avatarURL?: string;
 			}[];
 			hostId: string | null;
+			/** Where the host's player was at `updatedAt`. */
+			currentSeconds?: number;
+			updatedAt?: number;
+			/** The room was recreated by someone who was not its host, who may still come back for it. */
+			awaitingHost?: boolean;
 		}
 	>();
 
@@ -53,6 +58,11 @@ export class SocketServer {
 			return;
 		}
 
+		// Both are what the client says about itself before its connection dropped.
+		const reconnecting = !!socket.handshake.auth?.['reconnecting'];
+		const wasHost = !!socket.handshake.auth?.['wasHost'];
+		let takenFrom: string | null = null;
+
 		if (!this.roomData.has(roomId)) {
 			this.roomData.set(roomId, {
 				hostId: socket.id,
@@ -62,14 +72,22 @@ export class SocketServer {
 					isLooping: false,
 					isPlaying: false
 				},
-				participants: []
+				participants: [],
+				awaitingHost: reconnecting && !wasHost
 			});
 		} else {
 			const room = this.roomData.get(roomId);
 			if (room && !room.hostId) room.hostId = socket.id;
+			// Whoever reconnected first only holds the role until the real host is back.
+			else if (room?.awaitingHost && wasHost) {
+				takenFrom = room.hostId;
+				room.hostId = socket.id;
+				room.awaitingHost = false;
+			}
 		}
 
 		await new ClientConnection(this, socket, roomId).create();
+		if (takenFrom) this.io.to(roomId).emit('newHost', { hostId: socket.id });
 	}
 
 	public getRoomData(roomId: string) {

@@ -24,8 +24,11 @@ export class ClientConnection {
 		}
 
 		const participants = roomData?.participants
+		// The position was reported a while ago; while playing, it has moved on since.
+		const elapsed = roomData?.currentMediaControls?.isPlaying ? (Date.now() - (roomData.updatedAt ?? Date.now())) / 1000 : 0;
 		this.socket.emit('ready', {
 			...roomData,
+			currentSeconds: (roomData?.currentSeconds ?? 0) + elapsed,
 			id: this.socket.id,
 			participants
 		});
@@ -80,6 +83,8 @@ export class ClientConnection {
 				if (!room || room.hostId !== this.socket.id) return;
 				room.currentMedia = data.currentMedia;
 				room.currentMediaControls = data.currentMediaControls;
+				room.currentSeconds = data.currentSeconds;
+				room.updatedAt = Date.now();
 				if (data.requesterId) {
 					this.server.io.to(data.requesterId).emit('syncMedia', data);
 				} else {
@@ -110,6 +115,8 @@ export class ClientConnection {
 		this.socket.on('seekTo', (currentSeconds: number) => {
 			const room = this.server.roomData.get(this.roomId);
 			if (!room || room.hostId !== this.socket.id) return;
+			room.currentSeconds = currentSeconds;
+			room.updatedAt = Date.now();
 			this.socket.to(this.roomId).emit('seekTo', currentSeconds);
 		});
 
