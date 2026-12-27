@@ -1,0 +1,31 @@
+[package]
+name = "harmony-events"
+version = "2.0.0"
+edition = "2024"
+description = "Harmony Events Service"
+authors = ["tnfAngel"]
+publish = false
+
+[[bin]]
+name = "events"
+path = "src/main.rs"
+
+[lib]
+name = "harmony_events"
+path = "src/lib.rs"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+# Queues are objects whose order is the order of the songs.
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tokio-tungstenite = "0.29"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true

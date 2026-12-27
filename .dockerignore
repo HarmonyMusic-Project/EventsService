@@ -1,6 +1,4 @@
 *
 !src/
-!bun.lock
-!bunfig.toml
-!package.json
-!tsconfig.json
+!Cargo.lock
+!Cargo.toml
