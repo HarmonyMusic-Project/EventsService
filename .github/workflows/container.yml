@@ -45,12 +45,26 @@ jobs:
 
                   echo "build-tags=${TAGS[*]}" >> $GITHUB_OUTPUT
 
+            - name: 'Prepare the cache folder'
+              id: rust
+              run: |
+                  mkdir -p "$RUNNER_TEMP/target"
+                  echo "version=$(grep -om1 'rust:[0-9.]*' Dockerfile)" >> $GITHUB_OUTPUT
+
+            - name: 'Cache compiled dependencies'
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: ${{ runner.temp }}/target
+                  key: cargo-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml') }}
+                  restore-keys: cargo-${{ steps.rust.outputs.version }}-
+
             - name: 'Build image'
               id: build-image
               uses: redhat-actions/buildah-build@7a95fa7ee0f02d552a32753e7414641a04307056
               with:
                   archs: amd64
                   containerfiles: Dockerfile
+                  extra-args: --volume=${{ runner.temp }}/target:/build/target
                   image: ${{ env.IMAGE_NAME }}
                   layers: true
                   tags: ${{ steps.setup-tags.outputs.build-tags }}
