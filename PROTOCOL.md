@@ -14,14 +14,28 @@ Binary WebSocket messages at `/events`, one frame each. The first byte is the op
 | 6  | PING    | server to client | empty |
 | 7  | PONG    | client to server | empty |
 
-Auth object: `{roomId, name?, avatarURL?, reconnecting?, wasHost?}`. The last two are what the client was before its
-connection dropped.
+Auth object: `{roomId, name?, avatarURL?, reconnecting?, wasHost?, clientKey?}`. `reconnecting` and `wasHost` are what
+the client was before its connection dropped. `clientKey` is a random string (up to 64 characters) that stays the same
+across a client's reconnections, so the role the host gave it is kept.
 
 An event's id is its position in this list, starting at 1. **Append only.** An unknown id is ignored; any other malformed
 frame closes the connection. The list is in `src/wire.rs` and in the clients' `wire.ts`.
 
 `ready`, `newHost`, `syncParticipants`, `syncMedia`, `syncPlaylist`, `seekTo`, `requestSyncMedia`, `addMediaToPlaylist`,
-`promoteHost`
+`promoteHost`, `syncSettings`, `control`, `setRole`, `setDefaultRole`
+
+## Roles
+
+The host does everything. Each guest has a role, sent with each participant as `role`: `listen`, `queue` (the default:
+also add songs) or `control` (also play, pause, seek, skip and change the queue). `ready` carries `defaultRole`.
+
+- `setRole {id, role}` (host): one person's role.
+- `setDefaultRole role` (host): everyone's, including whoever joins later. The server answers `syncSettings
+  {defaultRole}` and `syncParticipants`.
+- `control {type, ...}` (guest): asks the host's player to do something. The server passes it to the host, adding `from`
+  and `fromName`, if the guest's role allows it: `playNext` needs `queue`; `play`, `pause`, `seek`, `next`, `previous`,
+  `playNow`, `playList`, `setOrder`, `remove`, `loop` and `automix` need `control`.
+- `addMediaToPlaylist` needs `queue`.
 
 ## Session
 

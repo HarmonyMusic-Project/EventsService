@@ -26,10 +26,14 @@ pub enum Event {
     RequestSyncMedia,
     AddMediaToPlaylist,
     PromoteHost,
+    SyncSettings,
+    Control,
+    SetRole,
+    SetDefaultRole,
 }
 
 impl Event {
-    const ALL: [Event; 9] = [
+    const ALL: [Event; 13] = [
         Event::Ready,
         Event::NewHost,
         Event::SyncParticipants,
@@ -39,6 +43,10 @@ impl Event {
         Event::RequestSyncMedia,
         Event::AddMediaToPlaylist,
         Event::PromoteHost,
+        Event::SyncSettings,
+        Event::Control,
+        Event::SetRole,
+        Event::SetDefaultRole,
     ];
 
     fn from_id(id: u8) -> Option<Event> {

@@ -101,7 +101,11 @@ async fn a_guest_gets_what_the_host_plays() {
     let seconds = ready["currentSeconds"].as_f64().unwrap();
     assert!((10.2..12.0).contains(&seconds), "{seconds}");
 
-    let expected = json!([{ "id": host.id, "name": "Ana", "avatarURL": "a.png" }, { "id": guest.id, "name": "Bo" }]);
+    let expected = json!([
+        { "id": host.id, "role": "control", "name": "Ana", "avatarURL": "a.png" },
+        { "id": guest.id, "role": "queue", "name": "Bo" },
+    ]);
+    assert_eq!(ready["defaultRole"], "queue");
     assert_eq!(ready["participants"], expected);
     assert_eq!(host.expect(Event::SyncParticipants).await, expected);
 
@@ -159,13 +163,91 @@ async fn the_role_passes_on_when_given_or_when_the_host_leaves() {
     a.emit(Event::PromoteHost, json!(c.id)).await;
     assert_eq!(b.expect(Event::NewHost).await, json!({ "hostId": c.id }));
     assert_eq!(c.expect(Event::NewHost).await, json!({ "hostId": c.id }));
+    // The one who handed it over keeps control.
+    let expected = json!([
+        { "id": a.id, "role": "control" },
+        { "id": b.id, "role": "queue" },
+        { "id": c.id, "role": "control" },
+    ]);
+    assert_eq!(b.expect(Event::SyncParticipants).await, expected);
 
     drop(c);
     a.expect(Event::SyncParticipants).await;
     a.expect(Event::SyncParticipants).await;
     assert_ne!(a.expect(Event::NewHost).await["hostId"], a.id.as_str());
+    assert_eq!(a.expect(Event::SyncParticipants).await, expected);
     assert_eq!(a.expect(Event::NewHost).await, json!({ "hostId": a.id }));
-    assert_eq!(a.expect(Event::SyncParticipants).await, json!([{ "id": a.id }, { "id": b.id }]));
+    assert_eq!(
+        a.expect(Event::SyncParticipants).await,
+        json!([{ "id": a.id, "role": "control" }, { "id": b.id, "role": "queue" }])
+    );
+}
+
+fn added(id: &str) -> Value {
+    json!({ "id": id })
+}
+
+#[tokio::test]
+async fn a_guest_asks_the_host_only_for_what_its_role_allows() {
+    let url = server().await;
+    let (mut host, _) = join(&url, json!({ "roomId": "r" })).await;
+    let (mut guest, _) = join(&url, json!({ "roomId": "r", "name": "Bo" })).await;
+    host.expect(Event::SyncParticipants).await;
+
+    // By default a guest adds songs and puts them up next, but doesn't touch what is playing.
+    guest.emit(Event::Control, json!({ "type": "pause" })).await;
+    guest.emit(Event::Control, json!({ "type": "nonsense" })).await;
+    guest.emit(Event::Control, json!({ "type": "playNext", "from": "forged", "fromName": "Ana" })).await;
+    assert_eq!(host.expect(Event::Control).await, json!({ "type": "playNext", "from": guest.id, "fromName": "Bo" }));
+
+    host.emit(Event::SetRole, json!({ "id": guest.id, "role": "control" })).await;
+    let participants = guest.expect(Event::SyncParticipants).await;
+    assert_eq!(participants[1]["role"], "control");
+    host.expect(Event::SyncParticipants).await;
+    guest.emit(Event::Control, json!({ "type": "seek", "seconds": 3 })).await;
+    assert_eq!(host.expect(Event::Control).await["seconds"], 3);
+}
+
+#[tokio::test]
+async fn a_listener_adds_nothing_and_only_the_host_gives_roles() {
+    let url = server().await;
+    let (mut host, _) = join(&url, json!({ "roomId": "r" })).await;
+    let (mut guest, _) = join(&url, json!({ "roomId": "r" })).await;
+    host.expect(Event::SyncParticipants).await;
+
+    host.emit(Event::SetDefaultRole, json!("listen")).await;
+    assert_eq!(guest.expect(Event::SyncSettings).await, json!({ "defaultRole": "listen" }));
+    assert_eq!(guest.expect(Event::SyncParticipants).await[1]["role"], "listen");
+    host.expect(Event::SyncSettings).await;
+    host.expect(Event::SyncParticipants).await;
+
+    guest.emit(Event::SetRole, json!({ "id": guest.id, "role": "control" })).await;
+    guest.emit(Event::SetDefaultRole, json!("control")).await;
+    guest.emit(Event::AddMediaToPlaylist, added("refused")).await;
+    guest.emit(Event::Control, json!({ "type": "playNext" })).await;
+    // Nothing of that reaches the host: the next it hears is the guest asking where the music is.
+    guest.emit(Event::RequestSyncMedia, Value::Null).await;
+    host.expect(Event::RequestSyncMedia).await;
+
+    let (_, ready) = join(&url, json!({ "roomId": "r" })).await;
+    assert_eq!(ready["defaultRole"], "listen");
+    assert_eq!(ready["currentPlaylist"], json!({}));
+}
+
+#[tokio::test]
+async fn a_role_is_kept_across_a_reconnection() {
+    let url = server().await;
+    let (mut host, _) = join(&url, json!({ "roomId": "r" })).await;
+    let (guest, _) = join(&url, json!({ "roomId": "r", "clientKey": "tab-1" })).await;
+    host.expect(Event::SyncParticipants).await;
+    host.emit(Event::SetRole, json!({ "id": guest.id, "role": "control" })).await;
+    host.expect(Event::SyncParticipants).await;
+    drop(guest);
+    host.expect(Event::SyncParticipants).await;
+
+    let (_, ready) = join(&url, json!({ "roomId": "r", "clientKey": "tab-1" })).await;
+    assert_eq!(ready["participants"][1]["role"], "control");
+    assert!(!ready.to_string().contains("tab-1"));
 }
 
 #[tokio::test]
@@ -213,5 +295,5 @@ async fn garbage_ends_only_its_own_connection() {
     let (mut b, _) = join(&url, json!({ "roomId": "r" })).await;
     a.expect(Event::SyncParticipants).await;
     b.socket.send(Message::Binary(vec![4, 4, b'{'].into())).await.unwrap();
-    assert_eq!(a.expect(Event::SyncParticipants).await, json!([{ "id": a.id }]));
+    assert_eq!(a.expect(Event::SyncParticipants).await, json!([{ "id": a.id, "role": "control" }]));
 }
